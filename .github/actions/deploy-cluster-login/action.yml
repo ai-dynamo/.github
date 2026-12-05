@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Deploy cluster login
+description: Obtain repository-scoped Kubernetes credentials through Teleport and GitHub OIDC.
+
+# The calling job needs id-token: write and kubectl on PATH.
+# Teleport enforces the repository, workflow, ref, and allowed clusters.
+inputs:
+  cluster:
+    description: Kubernetes cluster name registered in Teleport.
+    required: true
+  certificate-ttl:
+    description: Credential lifetime. Set the job timeout below this duration.
+    required: false
+    default: 1h
+outputs:
+  kubeconfig:
+    description: Job-local kubeconfig path, also exported as KUBECONFIG.
+    value: ${{ steps.auth.outputs.kubeconfig }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Teleport client
+      uses: teleport-actions/setup@10b5e9f760190f027a1e04e342178d8d6e7eae30 # v2.0.0
+      with:
+        version: auto
+        proxy: nv-prd-dgxc.teleport.sh:443
+        cache: 'false'
+
+    - name: Authenticate repository
+      id: auth
+      uses: teleport-actions/auth-k8s@0f46164469ae4fcd4d359d40e06bab17d4be17c9 # v2.0.6
+      with:
+        proxy: nv-prd-dgxc.teleport.sh:443
+        token: ${{ format('rg-dynamo-{0}-deploy-github', github.event.repository.name) }}
+        kubernetes-cluster: ${{ inputs.cluster }}
+        certificate-ttl: ${{ inputs.certificate-ttl }}
+
+    - name: Test cluster connection
+      shell: bash
+      run: kubectl --request-timeout=30s get --raw=/version > /dev/null
