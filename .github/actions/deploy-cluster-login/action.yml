@@ -5,7 +5,7 @@ name: Deploy cluster login
 description: Obtain repository-scoped Kubernetes credentials through Teleport and GitHub OIDC.
 
 # The calling job needs id-token: write and kubectl on PATH.
-# Teleport enforces the repository, workflow, ref, and allowed clusters.
+# Teleport enforces repository, ref, and cluster restrictions.
 inputs:
   cluster:
     description: Kubernetes cluster name registered in Teleport.
